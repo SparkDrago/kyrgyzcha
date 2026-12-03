@@ -14,7 +14,7 @@ No framework and no build step. The front end is plain HTML/CSS/JS; the back end
 - **Study plan**: pick a level, minutes a day and days a week → daily XP goal and a finish date.
 - **Today dashboard**: goal ring, streak, next lesson, due reviews, weekly chart, plan progress.
 - **Smart review** (spaced repetition with mixed exercise types: meaning, reverse, typing, listening), **Fix my mistakes**, **flashcards**, **My words** with word strength.
-- **Word drops** (Drops-style): 3, 5 or 10-minute picture sessions across 43 topics in 7 groups (723 words, every one with a picture: emoji, colour swatch, numeral or flag). Swipe away words you know; tap the picture, pick the word, listen, build it from letter blocks and match pairs. Learned words join Smart review.
+- **Word drops** (Drops-style): 488 illustrated decks in 17 groups (A1 Beginner, Kyrgyz life, Food, Travel, Work, Home, Health…) with about 4,300 Kyrgyz words and phrases. Same engine as the Français course: white illustrations on colour badges, animated words, tick/cross/confetti effects (Lottie, served locally), sound effects, swipe up to skip / down to learn, picture pick, word pick, listening, letter blocks and pair matching. Learned words join Smart review.
 - **Speaking practice**: listen, record yourself, play back, optional speech-recognition check.
 - **Community**: 14 writing prompts (A1–B2); other learners and native speakers correct your text, with highlighted edits; mark corrections as helpful; report button.
 - **Weekly league** (opt-out) and **level tests with printable certificates** for A1, A1+, A2, B1, B2.
@@ -91,6 +91,7 @@ The dev server runs the same `/api` functions as Vercel. Without the two Supabas
 ```
 kyrgyzcha/
 ├── index.html, favicon.svg, manifest.webmanifest, sw.js, icons/   app shell + PWA
+├── assets/                       drops illustrations (SVG), word animations, sfx, vfx
 ├── css/style.css                 design system
 ├── js/
 │   ├── kg.js                     Kyrgyz engine: harmony, suffixes, verbs, numbers, speech, answer checking
@@ -98,7 +99,8 @@ kyrgyzcha/
 │   ├── cloud.js                  accounts, sync/merge, league XP, account page, install prompt
 │   ├── reader.js                 library, word statuses, dictionary + ending analyser, imports
 │   ├── learn.js                  dashboard, plan, placement, review, speaking, community, certificates
-│   ├── drops.js                  word drops: picture topics, timed sessions, letter blocks, pairs
+│   ├── drops.js                  word drops: illustrated decks, timed sessions, letter blocks, pairs, sfx/vfx
+│   ├── vendor/lottie_light.min.js  Lottie player (MIT), for word animations and effects
 │   ├── dictionary.js             searchable dictionary (Kyrgyz / Latin / English, stem finder)
 │   └── data/                     course content, readers, Arabic data, drops topics + pictures, lexicon.js
 ├── api/                          Vercel serverless functions (Node, no dependencies)
@@ -136,6 +138,8 @@ kyrgyzcha/
 - **English Wiktionary**, Kyrgyz entries (about 2,000), CC BY-SA 3.0, extracted by kaikki.org/wiktextract and packaged by [Vuizur/Wiktionary-Dictionaries](https://github.com/Vuizur/Wiktionary-Dictionaries). `js/data/lexicon.js` is therefore shared under CC BY-SA 3.0.
 - **Peace Corps Kyrgyzstan, *Kyrgyz Language Manual*** (compiled by M. Abylkasymova and G. Jumabaeva, Bishkek, June 1997; ERIC ED461284), about 500 words and phrases transcribed from its vocabulary lists.
 - Lists compiled for this course (about 360 words: animals, kitchen, sport, technology, countries, months…).
+
+Word drops translations are in `data-src/drops/ky_*.tsv` (one line per English entry: id, Kyrgyz; `-` skips it). After editing, run `python3 data-src/drops/build_drops.py` (it expects the Français repo next to this one for the deck structure and illustrations).
 
 Source lists and the build script live in `data-src/` (not deployed). To add words, edit `data-src/kc_vocab.tsv` (kyrgyz, english, part of speech, topic, picture) and re-run `data-src/build_lexicon.py`.
 

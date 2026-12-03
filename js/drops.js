@@ -12,7 +12,8 @@
   const KG = window.KG;
   const INTERVALS = [0, 1, 3, 7, 16, 35, 90];
   const LENGTHS = [3, 5, 10];
-  const SPELL_RE = /^[а-яёөүң]{2,10}$/;
+  const SPELL_RE = /^[а-яёөүң]{2,12}$/i; // letter blocks for single Kyrgyz words
+  const bareWord = (k) => String(k);
 
   ['drops', 'drop'].forEach((k) => { if (!A.NAV_GROUPS.review.includes(k)) A.NAV_GROUPS.review.push(k); });
 
@@ -33,11 +34,15 @@
     }));
     return WORDS;
   }
-  const GROUPS = [['everyday', 'Everyday life'], ['people', 'People & body'], ['places', 'Places & travel'], ['nature', 'Nature & animals'],
-    ['core', 'Words you’ll use everywhere'], ['time', 'Numbers & time'], ['phrases', 'Phrases']];
-  const OLD_GROUP = { greetings: 'phrases', food: 'everyday', fruit: 'everyday', animals: 'nature', family: 'people', jobs: 'people', body: 'people',
-    nature: 'nature', home: 'places', town: 'places', travel: 'places', clothes: 'everyday', colours: 'core', numbers: 'time', actions: 'core', describing: 'core' };
-  D.topics.forEach((t) => { if (!t.group) t.group = OLD_GROUP[t.id] || 'everyday'; });
+  const GROUPS = Array.isArray(D.groups) && D.groups.length
+    ? D.groups
+    : [['a1', 'A1 Essentials'], ['beg', 'Beginner'], ['int', 'Intermediate'], ['adv', 'Advanced']];
+  const FALLBACK_COLORS = ['#00B894', '#0984E3', '#6C5CE7', '#FF5E62', '#ED7E0E', '#0AB1B4'];
+  D.topics.forEach((t, idx) => {
+    if (!t.group) t.group = GROUPS[0][0];
+    if (!t.color) t.color = FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+    if (!t.color2) t.color2 = t.color;
+  });
   const topicWords = (t) => t.words.map((k) => words().get(k)).filter(Boolean);
   const topicById = (id) => D.topics.find((t) => t.id === id);
 
@@ -67,28 +72,102 @@
   /* ------------------------------ Pictures -------------------------------- */
   function pic(w, cls) {
     const p = w.pic || '';
+    if (p.startsWith('anim:')) {
+      return `<span class="pic pic-lottie ${cls || ''}" data-lottie="assets/wordAnimations/word_animation_${esc(p.slice(5))}.json" role="img" aria-label="${esc(w.en)}"></span>`;
+    }
+    if (p.startsWith('img:')) {
+      return `<span class="pic pic-img ${cls || ''}" role="img" aria-label="${esc(w.en)}"><img src="assets/drops/${esc(p.slice(4))}" alt="${esc(w.en)}" loading="lazy" data-miss="pic"></span>`;
+    }
     if (p.startsWith('c:')) return `<span class="pic pic-sw ${cls || ''}" style="--sw:${esc(p.slice(2))}" role="img" aria-label="${esc(w.en)}"></span>`;
     if (p.startsWith('n:')) return `<span class="pic pic-num ${cls || ''}" role="img" aria-label="${esc(w.en)}">${esc(p.slice(2))}</span>`;
     if (p) return `<span class="pic pic-emo ${cls || ''}" role="img" aria-label="${esc(w.en)}">${p}</span>`;
     return `<span class="pic pic-txt ${cls || ''}">${esc(w.en)}</span>`;
   }
 
+  function topicIconHtml(icon, cls) {
+    const p = icon || '';
+    if (p.startsWith('img:')) {
+      return `<span class="${cls} topic-svg-icon" aria-hidden="true"><img src="assets/drops/${esc(p.slice(4))}" alt="" loading="lazy" data-miss="icon"></span>`;
+    }
+    return `<span class="${cls}" aria-hidden="true">${p}</span>`;
+  }
+
+  // Missing pictures: the site's security policy forbids inline onerror handlers, so one capture listener handles them.
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset.miss) return;
+    if (img.dataset.miss === 'pic' && img.parentElement) img.parentElement.classList.add('img-miss');
+    img.remove();
+  }, true);
+
+  function mountLottie(root) {
+    if (!window.lottie) return;
+    $$('[data-lottie]', root).forEach((el) => {
+      if (el.dataset.mounted) return;
+      el.dataset.mounted = '1';
+      window.lottie.loadAnimation({
+        container: el,
+        renderer: 'svg',
+        loop: true,
+        autoplay: true,
+        path: el.dataset.lottie
+      });
+    });
+  }
+
+  const VFX_PATHS = {
+    tick: 'assets/vfx/tick.json',
+    cross: 'assets/vfx/cross.json',
+    sparkles: 'assets/vfx/sparkles.json',
+    confetti: 'assets/vfx/confetti.json'
+  };
+  function playVfx(type, host) {
+    if (!window.lottie || !VFX_PATHS[type] || !host) return;
+    const el = document.createElement('div');
+    el.className = 'drop-vfx vfx-' + type;
+    el.setAttribute('aria-hidden', 'true');
+    host.appendChild(el);
+    const anim = window.lottie.loadAnimation({
+      container: el,
+      renderer: 'svg',
+      loop: false,
+      autoplay: true,
+      path: VFX_PATHS[type]
+    });
+    anim.addEventListener('complete', () => { anim.destroy(); el.remove(); });
+    setTimeout(() => { if (el.isConnected) { anim.destroy(); el.remove(); } }, 2200);
+  }
+
   /* ------------------------- Sound and haptics ---------------------------- */
-  let actx = null;
   const soundOn = () => (store.d.settings || {}).dropsSound !== false;
+  const SFX_MAP = {
+    ok: 'assets/sfx/tick_normal_001.mp3',
+    streak: 'assets/sfx/tick_five_row_001.mp3',
+    bad: 'assets/sfx/fail_boop_001.mp3',
+    newWord: 'assets/sfx/effect_new_word.mp3',
+    tap: 'assets/sfx/bubble_tap_001.mp3',
+    untap: 'assets/sfx/bubble_untap_001.mp3',
+    match: 'assets/sfx/bubble_correct_001.mp3',
+    miss: 'assets/sfx/bubble_incorrect_001.mp3',
+    spell: 'assets/sfx/spelling_bubble_correct_001.mp3',
+    win: 'assets/sfx/topic_celebration_rank_1_001.mp3',
+    in: 'assets/sfx/image_in_001.mp3'
+  };
+  const SFX_CACHE = {};
+  function sfx(name) {
+    if (!soundOn()) return;
+    const src = SFX_MAP[name];
+    if (!src) return;
+    try {
+      const a = (SFX_CACHE[src] = SFX_CACHE[src] || new Audio(src)).cloneNode();
+      a.volume = 0.7;
+      a.play().catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
   function blip(ok) {
     if (navigator.vibrate) { try { navigator.vibrate(ok ? 12 : [30, 40, 30]); } catch (e) { /* ignore */ } }
     if (!soundOn()) return;
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const t = actx.currentTime;
-      (ok ? [660, 990] : [233, 175]).forEach((f, i) => {
-        const o = actx.createOscillator(), g = actx.createGain(), s = t + i * 0.08;
-        o.type = ok ? 'sine' : 'triangle'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.16, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.13);
-        o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s + 0.15);
-      });
-    } catch (e) { /* audio not available */ }
+    sfx(ok ? 'ok' : 'bad');
   }
   const say = (k) => A.say(k);
 
@@ -119,6 +198,10 @@
   A.ROUTES.drops = function hub() {
     const main = A.main(), q = quickPlan(), all = [...words().values()], p = progress(all);
     const st = store.d.stats || {};
+    // The saved skill-level tab is needed by the template below, so it must be set before it.
+    const firstGrp = (GROUPS[0] && GROUPS[0][0]) || 'all';
+    let activeGrp = (store.d.settings || {}).dropsGrp || 'all';
+    if (activeGrp !== 'all' && !GROUPS.some((g) => g[0] === activeGrp)) activeGrp = firstGrp;
     main.innerHTML = `<header class="page-head"><div class="wrap"><h1>Word drops</h1><div class="kgt">Тамчы</div>
       <p>A few minutes, a handful of words, pictures instead of translations. Your brain remembers images faster than lists, and short daily sessions stick better than long ones.</p></div></header>
       <div class="wrap drops-hub">
@@ -135,15 +218,15 @@
             <div><dt>Minutes spent</dt><dd>${Math.round(st.dropsMin || 0)}</dd></div>
           </dl>
         </div>
-        <h2 class="drops-h">Topics <small>${D.topics.length} decks · ${p.total.toLocaleString()} words</small></h2>
-        ${GROUPS.map(([gid, gname]) => { const list = D.topics.filter((t) => t.group === gid); return list.length ? `<h3 class="drops-g">${esc(gname)}</h3>
-        <div class="topic-grid">${list.map((t) => { const tp = progress(topicWords(t)); return `
-          <a class="topic" href="#drops-${t.id}" style="--tc:${t.color}">
-            <span class="topic-icon" aria-hidden="true">${t.icon}</span>
-            <span class="topic-name">${esc(t.name)}</span><span class="topic-kg" lang="ky">${esc(t.kg)}</span>
-            <span class="topic-bar" aria-hidden="true"><i style="width:${(tp.seen / tp.total) * 100}%"></i></span>
-            <span class="topic-meta">${tp.seen === tp.total ? 'All learned' : `${tp.seen} of ${tp.total} words`}${tp.due ? ` · <b>${tp.due} to refresh</b>` : ''}</span>
-          </a>`; }).join('')}</div>` : ''; }).join('')}
+        <div class="drops-bar">
+          <h2 class="drops-h" style="margin:0">Topics <small>${D.topics.length} decks · ${p.total.toLocaleString()} words</small></h2>
+          <input type="search" class="search drops-find" placeholder="Search any Kyrgyz or English word…" aria-label="Search decks and words">
+        </div>
+        <div class="seg drops-tabs" role="tablist" aria-label="Skill level">
+          ${GROUPS.map(([gid, gname], idx) => `<button type="button" data-grp="${gid}" aria-pressed="${activeGrp === gid}">${esc(gname)} <small>(${D.topics.filter((t) => t.group === gid).length})</small></button>`).join('')}
+          <button type="button" data-grp="all" aria-pressed="false">All decks</button>
+        </div>
+        <div class="drops-decks"></div>
         <section class="drops-how">
           <h2 class="drops-h">How a drop works</h2>
           <ul>
@@ -154,7 +237,39 @@
         </section>
       </div>`;
     bindLength(main);
-    main.addEventListener('click', (e) => { const s = e.target.closest('[data-start]'); if (s) start({ mode: s.dataset.start }); });
+    const decksEl = $('.drops-decks', main);
+    const findEl = $('.drops-find', main);
+    const renderDecks = () => {
+      const qtxt = (findEl.value || '').trim().toLowerCase();
+      $$('[data-grp]', main).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.grp === activeGrp)));
+      const matchesTopic = (t) => {
+        if (!qtxt) return activeGrp === 'all' || t.group === activeGrp;
+        if (t.name.toLowerCase().includes(qtxt) || t.kg.toLowerCase().includes(qtxt)) return true;
+        return topicWords(t).some((w) => w.k.toLowerCase().includes(qtxt) || w.en.toLowerCase().includes(qtxt));
+      };
+      const grps = qtxt || activeGrp === 'all' ? GROUPS : GROUPS.filter((g) => g[0] === activeGrp);
+      const html = grps.map(([gid, gname]) => {
+        const list = D.topics.filter((t) => t.group === gid && matchesTopic(t));
+        if (!list.length) return '';
+        return `<h3 class="drops-g">${esc(gname)} <small>(${list.length} deck${list.length === 1 ? '' : 's'})</small></h3>
+        <div class="topic-grid">${list.map((t) => { const tp = progress(topicWords(t)); return `
+          <a class="topic" href="#drops-${t.id}" style="--tc:${t.color}">
+            ${topicIconHtml(t.icon, 'topic-icon')}
+            <span class="topic-name">${esc(t.name)}</span>${t.unit ? `<span class="topic-unit">${esc(t.unit)}</span>` : ''}<span class="topic-kg" lang="ky">${esc(t.kg)}</span>
+            <span class="topic-bar" aria-hidden="true"><i style="width:${(tp.seen / tp.total) * 100}%"></i></span>
+            <span class="topic-meta">${tp.seen === tp.total ? 'All learned' : `${tp.seen} of ${tp.total} words`}${tp.due ? ` · <b>${tp.due} to refresh</b>` : ''}</span>
+          </a>`; }).join('')}</div>`;
+      }).join('');
+      decksEl.innerHTML = html || '<p class="empty">No matching decks or words found.</p>';
+    };
+    renderDecks();
+    findEl.addEventListener('input', renderDecks);
+    main.addEventListener('click', (e) => {
+      const g = e.target.closest('[data-grp]');
+      if (g) { activeGrp = g.dataset.grp; setSetting('dropsGrp', activeGrp); renderDecks(); return; }
+      const s = e.target.closest('[data-start]');
+      if (s) start({ mode: s.dataset.start });
+    });
   };
   A.TITLES.drops = 'Word drops';
 
@@ -167,13 +282,14 @@
     const dots = (n) => `<span class="str s${n}" aria-label="${['new', 'learning', 'good', 'strong'][n]}"><i></i><i></i><i></i></span>`;
     main.innerHTML = `<header class="topic-head" style="--tc:${t.color}"><div class="wrap">
         <div class="crumbs"><a href="#drops">Word drops</a></div>
-        <div class="th-row"><span class="th-icon" aria-hidden="true">${t.icon}</span><div><h1>${esc(t.name)}</h1><div class="kgt" lang="ky">${esc(t.kg)}</div></div></div>
+        <div class="th-row">${topicIconHtml(t.icon, 'th-icon')}<div><h1>${esc(t.name)}</h1><div class="kgt" lang="ky">${esc(t.kg)}</div></div></div>
         <div class="th-progress"><span class="topic-bar"><i style="width:${(tp.seen / tp.total) * 100}%"></i></span><span>${tp.seen} of ${tp.total} learned · ${tp.strong} strong${tp.due ? ` · ${tp.due} to refresh` : ''}</span></div>
         <div class="dt-row">${lengthPicker()}<button class="btn btn-gold" data-start="topic">${complete ? (tp.due ? 'Refresh this topic' : 'Practise again') : tp.seen ? 'Continue' : 'Start this topic'}</button></div>
       </div></header>
-      <div class="wrap"><ul class="wordlist">${list.map((w) => `<li><button type="button" class="wl-say" data-say="${esc(w.k)}" aria-label="Listen to ${esc(w.k)}">${pic(w, 'sm')}</button>
+      <div class="wrap"><ul class="wordlist" style="--tc:${t.color}">${list.map((w) => `<li><button type="button" class="wl-say" data-say="${esc(w.k)}" aria-label="Listen to ${esc(w.k)}">${pic(w, 'sm')}</button>
         <div class="wl-text"><span class="wl-kg" lang="ky">${esc(w.k)}</span>${tl(w.k)}<span class="wl-en">${esc(w.en)}</span></div>${dots(strengthOf(w))}</li>`).join('')}</ul></div>`;
     bindLength(main);
+    mountLottie(main);
     main.addEventListener('click', (e) => { if (e.target.closest('[data-start]')) start({ mode: 'topic', topic: t.id }); });
   }]);
 
@@ -279,9 +395,9 @@
 
     /* ---- feedback helpers ---- */
     let onEnter = null;
-    function success(after) { blip(true); S.busy = true; setTimeout(() => { S.busy = false; after(); }, 750); }
+    function success(after) { blip(true); playVfx('tick', body); S.busy = true; setTimeout(() => { S.busy = false; after(); }, 780); }
     function failure(w) {
-      blip(false); say(w.k);
+      blip(false); playVfx('cross', body); say(w.k);
       const fb = document.createElement('div'); fb.className = 'drop-fb'; fb.setAttribute('role', 'status');
       fb.innerHTML = `${pic(w, 'xs')}<div><b lang="ky">${esc(w.k)}</b> ${tl(w.k)}<span>${esc(w.en)}</span></div><button type="button" class="btn btn-ink">Continue</button>`;
       body.appendChild(fb);
@@ -289,7 +405,7 @@
       $('button', fb).addEventListener('click', go); $('button', fb).focus({ preventScroll: true }); onEnter = go;
     }
     const toTop = () => { if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' }); };
-    const render = (html, cls) => { body.innerHTML = `<div class="drop-card ${cls || ''}">${html}</div>`; onEnter = null; toTop(); return $('.drop-card', body); };
+    const render = (html, cls) => { body.innerHTML = `<div class="drop-card ${cls || ''}">${html}</div>`; mountLottie(body); onEnter = null; toTop(); return $('.drop-card', body); };
     const optsHtml = (list, mode) => `<div class="dopts n${list.length}">${list.map((o, i) => `<button type="button" class="dopt ${mode}" data-i="${i}"><span class="key" aria-hidden="true">${i + 1}</span>${mode === 'kg' ? `<span class="dopt-kg" lang="ky">${esc(o.k)}</span>${tl(o.k)}` : `${pic(o, 'md')}<span class="dopt-en">${esc(o.en)}</span>`}</button>`).join('')}</div>`;
     function bindOpts(card, list, it, onRight) {
       card.addEventListener('click', (e) => {
@@ -312,8 +428,8 @@
         <div class="intro-en">${esc(w.en)}</div>${A.arHint(w.k)}
         <button type="button" class="drop-say" data-say="${esc(w.k)}" aria-label="Listen again">${A.ICON_SAY}</button>
         <div class="intro-actions"><button type="button" class="btn btn-line know">I know this <span aria-hidden="true">↑</span></button><button type="button" class="btn btn-ink got">Got it</button></div>
-        <p class="intro-hint">Swipe the card up if you already know it.</p>`, 'intro');
-      say(w.k);
+        <p class="intro-hint">Swipe up if you know it · Swipe down to learn</p>`, 'intro');
+      sfx('newWord'); say(w.k);
       const know = () => {
         if (card.dataset.done) return; card.dataset.done = '1';
         markKnown(w.k); store.save(); S.known.push(w); setCount(); card.classList.add('fly'); S.step++;
@@ -327,9 +443,27 @@
       $('.got', card).addEventListener('click', got);
       onEnter = got; S.onUp = know;
       let y0 = null;
-      card.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) { y0 = e.clientY; card.setPointerCapture(e.pointerId); } });
-      card.addEventListener('pointermove', (e) => { if (y0 != null) { const dy = Math.min(0, e.clientY - y0); card.style.transform = `translateY(${dy}px)`; card.style.opacity = String(1 + dy / 400); } });
-      const end = (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; card.style.transform = ''; card.style.opacity = ''; if (dy < -80) know(); };
+      card.addEventListener('pointerdown', (e) => {
+        if (!e.target.closest('button')) { y0 = e.clientY; card.setPointerCapture(e.pointerId); card.classList.add('dragging'); }
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (y0 == null) return;
+        const dy = e.clientY - y0;
+        card.style.transform = `translateY(${dy}px) rotate(${dy * 0.03}deg)`;
+        card.style.opacity = String(Math.max(0.35, 1 - Math.abs(dy) / 360));
+        card.classList.toggle('swipe-up', dy < -35);
+        card.classList.toggle('swipe-down', dy > 35);
+      });
+      const end = (e) => {
+        if (y0 == null) return;
+        const dy = e.clientY - y0;
+        y0 = null;
+        card.classList.remove('dragging', 'swipe-up', 'swipe-down');
+        card.style.transform = '';
+        card.style.opacity = '';
+        if (dy < -80) { sfx('untap'); know(); }
+        else if (dy > 80) { sfx('tap'); got(); }
+      };
       card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
     }
 
@@ -368,7 +502,7 @@
       return out;
     }
     function spell(it) {
-      const w = it.w, parts = chunksOf(w.k);
+      const w = it.w, target = bareWord(w.k), parts = chunksOf(target);
       let order = shuffle(parts.map((p, i) => ({ p, i })));
       if (parts.length > 1 && order.every((o, i) => o.i === i)) order = order.slice(1).concat(order[0]);
       const card = render(`<span class="drop-tag">Build the word</span>
@@ -381,19 +515,19 @@
         const got = $$('.dchunk', slot).map((b) => b.textContent).join('');
         if ($$('.dchunk', slot).length < parts.length || card.dataset.done) return;
         card.dataset.done = '1'; $$('.dchunk', card).forEach((b) => { b.disabled = true; });
-        const ok = got === w.k; slot.classList.add(ok ? 'right' : 'wrong'); answered(it, ok);
+        const ok = got === target; slot.classList.add(ok ? 'right' : 'wrong'); answered(it, ok);
         if (ok) { say(w.k); success(next); } else failure(w);
       };
       card.addEventListener('click', (e) => {
         const b = e.target.closest('.dchunk'); if (!b || card.dataset.done) return;
-        (b.parentElement === poolEl ? slot : poolEl).appendChild(b); check();
+        const toSlot = b.parentElement === poolEl; sfx(toSlot ? 'tap' : 'untap'); (toSlot ? slot : poolEl).appendChild(b); check();
       });
       $('.spell-skip', card).addEventListener('click', () => { if (card.dataset.done) return; card.dataset.done = '1'; answered(it, false); failure(w); });
       S.keys = (e) => { // type letters to pick blocks
         const ch = e.key && e.key.length === 1 ? e.key.toLowerCase() : '';
         if (!ch) return false;
         const want = KG.latinToCyr ? [ch, KG.latinToCyr(ch)] : [ch];
-        const b = $$('.dchunk', poolEl).find((x) => want.some((c) => x.textContent.startsWith(c)));
+        const b = $$('.dchunk', poolEl).find((x) => want.some((c) => c && x.textContent.toLowerCase().startsWith(c)));
         if (b) { b.click(); return true; } return false;
       };
     }
@@ -437,7 +571,7 @@
       const row = (w, tag) => `<li>${pic(w, 'xs')}<span lang="ky">${esc(w.k)}</span><span class="en">${esc(w.en)}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</li>`;
       body.innerHTML = `<div class="drop-card summary">
         <span class="drop-tag">${why === 'done' ? 'Nothing left for now' : why === 'time' ? 'Time’s up' : 'Session ended'}</span>
-        <h2>${S.mastered.length + S.known.length ? 'Жакшы! Nice work.' : 'Good start.'}</h2>
+        <h2>${S.mastered.length + S.known.length ? 'Bravo ! Nice work.' : 'Good start.'}</h2>
         <dl class="sum-stats"><div><dt>Learned</dt><dd>${learned.length}</dd></div><div><dt>Refreshed</dt><dd>${refreshed.length}</dd></div><div><dt>Accuracy</dt><dd>${acc}%</dd></div><div><dt>XP</dt><dd>+${S.xp}</dd></div></dl>
         ${S.mastered.length || S.known.length ? `<ul class="sum-words">${learned.map((i) => row(i.w, i.miss ? 'tricky' : '')).join('')}${refreshed.map((i) => row(i.w, 'refreshed')).join('')}${S.known.map((w) => row(w, 'known')).join('')}</ul>` : '<p class="sum-note">No word made it all the way yet. They’ll be waiting next time.</p>'}
         <p class="sum-note">${learned.length ? 'These words are now in Smart review and will come back just before you’d forget them.' : ''}</p>
@@ -446,6 +580,7 @@
       $('.again', body).addEventListener('click', () => start(opts));
       $('.again', body).focus({ preventScroll: true });
       onEnter = () => start(opts);
+      if (S.mastered.length + S.known.length > 0) { sfx('win'); playVfx('confetti', body); }
       count.textContent = ''; bar.style.width = '0%'; toTop();
     }
 
