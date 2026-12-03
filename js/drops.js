@@ -156,16 +156,21 @@
     const el = document.createElement('div');
     el.className = 'drop-vfx vfx-' + type;
     el.setAttribute('aria-hidden', 'true');
+    // The tick and cross are drawn in white, so they sit on a coloured badge to show up on the white card.
+    const box = document.createElement('div');
+    box.className = 'vfx-box';
+    el.appendChild(box);
     host.appendChild(el);
     const anim = window.lottie.loadAnimation({
-      container: el,
+      container: box,
       renderer: 'svg',
       loop: false,
       autoplay: true,
       path: VFX_PATHS[type]
     });
-    anim.addEventListener('complete', () => { anim.destroy(); el.remove(); });
-    setTimeout(() => { if (el.isConnected) { anim.destroy(); el.remove(); } }, 2200);
+    const done = () => { anim.destroy(); el.remove(); };
+    anim.addEventListener('complete', () => setTimeout(done, type === 'confetti' ? 0 : 160));
+    setTimeout(() => { if (el.isConnected) done(); }, 2200);
   }
 
   /* ------------------------- Sound and haptics ---------------------------- */
@@ -183,16 +188,47 @@
     win: 'assets/sfx/topic_celebration_rank_1_001.mp3',
     in: 'assets/sfx/image_in_001.mp3'
   };
-  const SFX_CACHE = {};
+  // Sound effects play through Web Audio: decoded once, then instant and reliable on phones.
+  // Plain <audio> is the fallback while a sound is still loading or where Web Audio is missing.
+  let actx = null;
+  const SFX_BUF = {}, SFX_LOAD = {};
+  function audioCtx() {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) { try { actx = new C(); } catch (e) { actx = null; } } }
+    if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+    return actx;
+  }
+  function loadSfx(src) {
+    if (SFX_BUF[src] || SFX_LOAD[src]) return;
+    const c = audioCtx(); if (!c) return;
+    SFX_LOAD[src] = fetch(src)
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((ab) => new Promise((res, rej) => c.decodeAudioData(ab, res, rej)))
+      .then((b) => { SFX_BUF[src] = b; })
+      .catch(() => { delete SFX_LOAD[src]; });
+  }
+  function preloadSfx() { if (soundOn()) Object.values(SFX_MAP).forEach(loadSfx); }
+  // Phones only start audio after a tap: wake the audio engine on the first one.
+  const unlock = () => {
+    const c = audioCtx(); if (!c) return;
+    try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) { /* ignore */ }
+    if (c.state === 'running') ['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.removeEventListener(ev, unlock, true));
+  };
+  ['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, unlock, true));
   function sfx(name) {
     if (!soundOn()) return;
     const src = SFX_MAP[name];
     if (!src) return;
-    try {
-      const a = (SFX_CACHE[src] = SFX_CACHE[src] || new Audio(src)).cloneNode();
-      a.volume = 0.7;
-      a.play().catch(() => {});
-    } catch (e) { /* ignore */ }
+    const c = audioCtx();
+    if (c && SFX_BUF[src]) {
+      try {
+        const node = c.createBufferSource(), gain = c.createGain();
+        node.buffer = SFX_BUF[src]; gain.gain.value = 0.7;
+        node.connect(gain); gain.connect(c.destination); node.start(0);
+        return;
+      } catch (e) { /* fall back below */ }
+    }
+    if (c) loadSfx(src);
+    try { const a = new Audio(src); a.volume = 0.7; a.play().catch(() => {}); } catch (e) { /* ignore */ }
   }
   function blip(ok) {
     if (navigator.vibrate) { try { navigator.vibrate(ok ? 12 : [30, 40, 30]); } catch (e) { /* ignore */ } }
@@ -343,7 +379,7 @@
   A.ROUTES.drop = function session() {
     const main = A.main();
     if (!PENDING) { location.replace('#drops'); return; }
-    const opts = PENDING; PENDING = null;
+    const opts = PENDING; PENDING = null; preloadSfx();
     const pool = buildPool(opts);
     const color = (opts.mode === 'topic' && pool.topic) ? pool.topic.color : '#1f2a5c';
     const S = {
@@ -704,7 +740,7 @@
     /* ---- controls ---- */
     $('.drop-x', main).addEventListener('click', () => { if (S.ended) location.hash = opts.topic ? '#drops-' + opts.topic : '#drops'; else finish('quit'); });
     $('.drop-snd', main).addEventListener('click', (e) => {
-      const on = !soundOn(); setSetting('dropsSound', on);
+      const on = !soundOn(); setSetting('dropsSound', on); if (on) { preloadSfx(); sfx('ok'); }
       e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? '🔊' : '🔈';
     });
     document.onkeydown = (e) => {

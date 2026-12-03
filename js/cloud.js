@@ -246,6 +246,9 @@
     renderButton();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ });
+      // When a new version takes over, reload once so the page isn't left running the old code.
+      const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
     }
     if (location.protocol === 'file:') { cloud.available = false; renderButton(); emit(); return; }
     try {

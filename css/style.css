@@ -922,8 +922,15 @@ tr.me td { background: var(--gold-tint); font-weight: 700; }
   display: grid;
   place-items: center;
 }
-.drop-vfx.vfx-tick svg, .drop-vfx.vfx-cross svg { width: 140px; height: 140px; }
-.drop-vfx.vfx-confetti svg { width: 100%; height: 100%; }
+.drop-vfx .vfx-box { width: 100%; height: 100%; }
+.drop-vfx.vfx-tick .vfx-box, .drop-vfx.vfx-cross .vfx-box {
+  width: 128px; height: 128px; border-radius: 50%;
+  background: #17a673; box-shadow: 0 16px 32px -12px rgba(10, 60, 40, .55), 0 0 0 6px rgba(255, 255, 255, .85);
+  animation: vfx-pop .9s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.drop-vfx.vfx-cross .vfx-box { background: #e0474c; box-shadow: 0 16px 32px -12px rgba(90, 10, 20, .55), 0 0 0 6px rgba(255, 255, 255, .85); }
+@keyframes vfx-pop { 0% { transform: scale(.35); opacity: 0; } 22% { transform: scale(1.06); opacity: 1; } 34% { transform: scale(1); } 78% { opacity: 1; } 100% { transform: scale(.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drop-vfx .vfx-box { animation: none; } }
 
 /* Vibrant Drops-style Topic Hub cards */
 .topic {
