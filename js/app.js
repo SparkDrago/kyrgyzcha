@@ -750,12 +750,21 @@
     const vocab = allVocab();
     const clean = (x) => x.toLowerCase().replace(/[.,!?…]/g, '').trim();
     const findLesson = (k) => { const w = k.replace('=', ''); return vocab.find((v) => clean(v.k) === w) || vocab.find((v) => clean(v.k).split(/[\s-]+/).some((t) => k.endsWith('=') ? t === w : t.startsWith(w))); };
+    // Words outside the lessons: say where else the course uses them.
+    const tokRe = /[а-яёөүң]+/gi;
+    const bag = (texts) => { const set = new Set(); texts.forEach((t) => (String(t).toLowerCase().match(tokRe) || []).forEach((w) => set.add(w))); return [...set]; };
+    const SRC = [
+      ['Word drops', bag(((window.DROPS || {}).extra || []).map((x) => x[0]))],
+      ['Stories', bag((window.READERS || []).flatMap((r) => r.paras.flatMap((p) => p.map((x) => x[0]))))],
+      ['Kyrgyztest', bag(window.KTEST ? JSON.stringify([window.KTEST.co, window.KTEST.ce, window.KTEST.lg, window.KTEST.ee]).match(tokRe) || [] : [])]
+    ];
+    const whereElse = (k) => { const w = k.replace('=', ''), ex = k.endsWith('='); const hit = SRC.filter(([, list]) => list.some((t) => (ex ? t === w : t.startsWith(w)))).map((x) => x[0]); return hit.length ? hit.join(', ') : 'extra'; };
     const groups = {};
     Object.keys(AR).forEach((k) => { const e = AR[k]; if (e.hidden) return; (groups[e.group] = groups[e.group] || []).push([k, e]); });
     const rows = (list) => list.map(([k, e]) => {
       const word = k.replace('=', '');
       const L = findLesson(k);
-      return [`${kgSpan(word)} ${sayBtn(word)}<br>${tl(word)}`, `<span class="ar-big" lang="ar" dir="rtl">${esc(e.ar)}</span><br><span class="voice-note">${esc(e.tr)} — ${esc(e.mean)}</span>`, `${L ? esc(L.en) : esc(e.mean)}${e.hint ? `<br><span class="voice-note">${esc(e.hint)}</span>` : ''}`, L ? `<a href="#lesson-${esc(L.lesson.id)}">${esc(L.lesson.num)}</a>` : '<span class="voice-note">extra</span>'];
+      return [`${kgSpan(word)} ${sayBtn(word)}<br>${tl(word)}`, `<span class="ar-big" lang="ar" dir="rtl">${esc(e.ar)}</span><br><span class="voice-note">${esc(e.tr)} — ${esc(e.mean)}</span>`, `${L ? esc(L.en) : esc(e.mean)}${e.hint ? `<br><span class="voice-note">${esc(e.hint)}</span>` : ''}`, L ? `<a href="#lesson-${esc(L.lesson.id)}">${esc(L.lesson.num)}</a>` : `<span class="voice-note">${esc(whereElse(k))}</span>`];
     });
     main.innerHTML = `<header class="page-head"><div class="wrap"><h1>For Arabic speakers</h1><div class="kgt">Араб тилинен келген сөздөр · <span lang="ar" dir="rtl" style="font-family:var(--f-ar)">كلمات عربية في القيرغيزية</span></div>
       <p>Over centuries Arabic words travelled into Kyrgyz through Islam, Persian and trade. If you speak Arabic, hundreds of Kyrgyz words are already half-familiar — you just need to learn how they changed on the way.</p>
@@ -772,7 +781,7 @@
       </div>
       ${BLOCK.table({ cols: ['What happens', 'Examples'], rows: (window.ARABIC_RULES || []).map((r) => [esc(r[0]), r[1].replace(/([\u0600-\u06FF][\u0600-\u06FF\s]*[\u0600-\u06FF]|[\u0600-\u06FF])/g, '<span lang="ar" dir="rtl" style="font-family:var(--f-ar);font-weight:600">$1</span>')]) })}
       <h2 style="margin-top:1.4em">The words</h2>
-      <p class="voice-note">“Lesson” shows where the word appears in this course. “Extra” words aren’t in the lessons yet but are common — a free head start.</p>
+      <p class="voice-note">“Lesson” shows where the word appears in this course: a lesson number, or Word drops, the stories or the Kyrgyztest practice. “Extra” words aren’t in the course yet but are common: a free head start.</p>
       ${Object.keys(groups).map((g) => `<h3 style="margin-top:1.6em">${esc(g)}</h3>` + BLOCK.table({ cols: ['Kyrgyz', 'Arabic', 'In Kyrgyz', 'Lesson'], rows: rows(groups[g]) })).join('')}
       <h2 style="margin-top:1.4em">False friends</h2>
       <p>Same roots, different jobs. These are the ones that trip Arabic speakers up:</p>
