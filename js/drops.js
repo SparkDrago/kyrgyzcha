@@ -112,8 +112,8 @@
     }
     if (p.startsWith('c:')) return `<span class="pic pic-sw ${cls || ''}" style="--sw:${esc(p.slice(2))}" role="img" aria-label="${esc(w.en)}"></span>`;
     if (p.startsWith('n:')) return `<span class="pic pic-num ${cls || ''}" role="img" aria-label="${esc(w.en)}">${esc(p.slice(2))}</span>`;
-    if (p) return `<span class="pic pic-emo ${cls || ''}" role="img" aria-label="${esc(w.en)}">${p}</span>`;
-    return `<span class="pic pic-txt ${cls || ''}">${esc(w.en)}</span>`;
+    // No illustration: a plain badge with the word's first letter (never an emoji).
+    return `<span class="pic pic-img pic-mono ${cls || ''}" role="img" aria-label="${esc(w.en)}">${esc([...String(w.k || '?').replace(/^[^\p{L}]+/u, '')][0] || '?')}</span>`;
   }
 
   function topicIconHtml(icon, cls) {
@@ -121,7 +121,7 @@
     if (p.startsWith('img:')) {
       return `<span class="${cls} topic-svg-icon" aria-hidden="true"><img src="assets/drops/${esc(p.slice(4))}" alt="" loading="lazy" data-miss="icon"></span>`;
     }
-    return `<span class="${cls}" aria-hidden="true">${p}</span>`;
+    return `<span class="${cls}" aria-hidden="true"></span>`;
   }
 
   // Missing pictures: the site's security policy forbids inline onerror handlers, so one capture listener handles them.
@@ -140,7 +140,8 @@
       // Keep the still picture until the animation has actually loaded, so a failed load never leaves a blank.
       const still = el.querySelector('img');
       const anim = window.lottie.loadAnimation({ container: el, renderer: 'svg', loop: true, autoplay: true, path: el.dataset.lottie });
-      anim.addEventListener('DOMLoaded', () => { if (still) still.remove(); el.classList.remove('pic-img'); });
+      // The animations are drawn in white like the stills, so they stay on the coloured badge.
+      anim.addEventListener('DOMLoaded', () => { if (still) still.remove(); });
       anim.addEventListener('data_failed', () => { $$('svg', el).forEach((x) => x.remove()); });
     });
   }
@@ -236,6 +237,8 @@
     sfx(ok ? 'ok' : 'bad');
   }
   const say = (k) => A.say(k);
+  const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+  const sndIcon = (on) => (on ? A.ICON_SAY : ICON_MUTE);
 
   /* ------------------------------ Settings -------------------------------- */
   const minutes = () => { const m = (store.d.settings || {}).dropsMin; return LENGTHS.includes(m) ? m : 5; };
@@ -394,7 +397,7 @@
         <button type="button" class="drop-icon drop-x" aria-label="End session">✕</button>
         <div class="drop-timer" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         <span class="drop-count" aria-live="polite"></span>
-        <button type="button" class="drop-icon drop-snd" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? '🔊' : '🔈'}</button>
+        <button type="button" class="drop-icon drop-snd" aria-label="Sound effects" aria-pressed="${soundOn()}">${sndIcon(soundOn())}</button>
       </div>
       <div class="drop-body"></div>
     </section>`;
@@ -741,7 +744,7 @@
     $('.drop-x', main).addEventListener('click', () => { if (S.ended) location.hash = opts.topic ? '#drops-' + opts.topic : '#drops'; else finish('quit'); });
     $('.drop-snd', main).addEventListener('click', (e) => {
       const on = !soundOn(); setSetting('dropsSound', on); if (on) { preloadSfx(); sfx('ok'); }
-      e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? '🔊' : '🔈';
+      e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.innerHTML = sndIcon(on);
     });
     document.onkeydown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;

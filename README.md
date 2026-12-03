@@ -139,7 +139,7 @@ kyrgyzcha/
 - **Peace Corps Kyrgyzstan, *Kyrgyz Language Manual*** (compiled by M. Abylkasymova and G. Jumabaeva, Bishkek, June 1997; ERIC ED461284), about 500 words and phrases transcribed from its vocabulary lists.
 - Lists compiled for this course (about 360 words: animals, kitchen, sport, technology, countries, months…).
 
-Word drops translations are in `data-src/drops/ky_*.tsv` (one line per English entry: id, Kyrgyz; `-` skips it). After editing, run `python3 data-src/drops/build_drops.py` (it expects the Français repo next to this one for the deck structure and illustrations).
+Word drops translations are in `data-src/drops/ky_*.tsv` (one line per English entry: id, Kyrgyz; `-` skips it). After editing, run `python3 data-src/drops/build_drops.py` (it expects the Français repo next to this one for the deck structure and illustrations). Pictures for the "Kyrgyz life" words are chosen by hand in `data-src/drops/kg_pics.json` (Kyrgyz word → illustration file); the build stops if any deck word is left without an illustration.
 
 Source lists and the build script live in `data-src/` (not deployed). To add words, edit `data-src/kc_vocab.tsv` (kyrgyz, english, part of speech, topic, picture) and re-run `data-src/build_lexicon.py`.
 

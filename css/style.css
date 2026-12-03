@@ -725,6 +725,7 @@ tr.me td { background: var(--gold-tint); font-weight: 700; }
 .drop-top { width: 100%; max-width: 600px; display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .drop-icon { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 1rem; display: grid; place-items: center; flex: none; }
 .drop-icon:hover { background: rgba(255, 255, 255, .26); }
+.drop-icon svg { width: 20px; height: 20px; }
 .drop-icon:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .drop-timer { flex: 1; height: 10px; border-radius: 10px; background: rgba(255, 255, 255, .2); overflow: hidden; }
 .drop-timer i { display: block; height: 100%; width: 100%; background: var(--gold); border-radius: 10px; transition: width .2s linear; }
@@ -889,6 +890,9 @@ tr.me td { background: var(--gold-tint); font-weight: 700; }
 .th-icon.topic-svg-icon { width: 72px; height: 72px; }
 
 .pic-lottie { display: inline-grid; place-items: center; }
+.pic-img.pic-lottie svg { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .14)); }
+.pic-mono { color: #fff; font-family: var(--f-display, inherit); font-weight: 700; line-height: 1; }
+.pic-mono.xl { font-size: 5rem; } .pic-mono.lg { font-size: 3.8rem; } .pic-mono.md { font-size: 2.2rem; } .pic-mono.sm { font-size: 1.3rem; } .pic-mono.xs { font-size: 1rem; }
 .pic-lottie svg { width: 100%; height: 100%; object-fit: contain; }
 .pic-lottie.xl { width: 175px; height: 175px; }
 .pic-lottie.lg { width: 135px; height: 135px; }

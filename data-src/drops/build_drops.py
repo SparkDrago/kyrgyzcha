@@ -83,9 +83,29 @@ for k, p in old['pics'].items():
 for k, x in old_extra.items():
     q = upgrade(x[1], x[2]); up += q != x[2]
     if k not in extra: extra[k] = [k, x[1], q]
+# Hand-picked illustrations for the words the English-name match can't find (data-src/drops/kg_pics.json): no emoji left.
+OVR = json.load(open(f'{KG}/data-src/drops/kg_pics.json', encoding='utf-8'))
+for k, f in OVR.items():
+    assert f in svgs, f
+    if k in extra: extra[k][2] = 'img:' + f
+    else: pics[k] = 'img:' + f
+def pic_of(k):
+    return extra[k][2] if k in extra else pics.get(k, '')
 for t in old['topics']:
+    icon = t['icon']
+    if not icon.startswith('img:'):  # deck icon: the first word's illustration
+        icon = next((pic_of(k) for k in t['words'] if pic_of(k).startswith('img:')), icon)
     topics.append({'id': 'kg-' + t['id'], 'name': t['name'], 'unit': 'Кыргызча', 'skillLevel': 'Beginner',
-                   'kg': t['kg'], 'icon': t['icon'], 'group': 'cat-kg', 'color': t['color'], 'words': t['words']})
+                   'kg': t['kg'], 'icon': icon, 'group': 'cat-kg', 'color': t['color'], 'words': t['words']})
+left = sorted({k for t in topics for k in t['words'] if not re.match(r'(img|anim):', pic_of(k))})
+assert not left, ('words without an illustration', left[:20])
+# Deck icons that point at a word animation use that word's still picture (named after its English word).
+anim_en = {x[2]: x[1] for x in extra.values() if x[2].startswith('anim:')}
+for t in topics:
+    if t['icon'].startswith('anim:') and t['icon'] in anim_en:
+        still = re.sub(r'[^a-z0-9]+', '-', anim_en[t['icon']].lower()).strip('-') + '.svg'
+        if still in svgs: t['icon'] = 'img:' + still
+assert all(t['icon'].startswith('img:') for t in topics), [t['id'] for t in topics if not t['icon'].startswith('img:')]
 
 order = ['cat-108', 'cat-kg', 'cat-95', 'cat-96', 'cat-97', 'cat-98', 'cat-99', 'cat-100', 'cat-101', 'cat-102', 'cat-103', 'cat-104', 'cat-105', 'cat-107', 'cat-301', 'cat-302', 'cat-305']
 LEVEL = {'Beginner-a1': 0, 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3}
@@ -97,6 +117,7 @@ missing = present - set(order); assert not missing, missing
 used_img = sorted({p[4:] for x in extra.values() for p in [x[2]] if p.startswith('img:')} | {p[4:] for p in pics.values() if p.startswith('img:')} | {t['icon'][4:] for t in topics if t['icon'].startswith('img:')})
 used_anim = sorted({p[5:] for x in extra.values() for p in [x[2]] if p.startswith('anim:')})
 miss = [f for f in used_img if f not in svgs]
+pics = {k: v for k, v in pics.items() if re.match(r'(img|anim):', v) and k not in extra}  # emoji leftovers are never shown
 data = {'extra': list(extra.values()), 'pics': pics, 'groups': groups, 'topics': topics}
 nwords = len({w for t in topics for w in t['words']})
 js = ('/* Word drops: %d picture decks in %d groups, %d Kyrgyz words and phrases.\n'
