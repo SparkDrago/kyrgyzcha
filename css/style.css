@@ -1050,3 +1050,9 @@ tr.me td { background: var(--gold-tint); font-weight: 700; }
 .bub-grid.right .bub.on { animation: bub-pop .4s ease; }
 @keyframes bub-pop { 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .bub, .bub.on, .bub.nope, .bub.hint, .bub-grid.right .bub.on, .bub-caret { animation: none; transition: none; } }
+
+/* About the audio: voice picker */
+.voice-pick { border: 1px solid var(--line, #dfe3ee); border-radius: 14px; padding: 12px 16px 14px; margin: 18px 0; }
+.voice-pick legend { font-weight: 700; padding: 0 6px; }
+.voice-pick label { display: block; padding: 7px 0; cursor: pointer; }
+.voice-pick label span { display: block; margin-left: 1.6em; font-size: .88rem; color: var(--muted, #5b6478); }

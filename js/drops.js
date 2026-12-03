@@ -559,7 +559,7 @@
       const card = render(`<span class="drop-tag">What did you hear?</span>
         <button type="button" class="listen-big" data-say="${esc(it.w.k)}" aria-label="Play the word again">${A.ICON_SAY}</button>
         ${optsHtml(list, 'pic')}`);
-      setTimeout(() => say(it.w.k), 150);
+      setTimeout(() => say(it.w.k), 30);
       bindOpts(card, list, it, () => { const r = document.createElement('div'); r.className = 'reveal'; r.innerHTML = `<span lang="ky">${esc(it.w.k)}</span>`; card.insertBefore(r, $('.dopts', card)); });
     }
     /* ---- 5. build it from letter blocks ---- */

@@ -403,36 +403,58 @@
   }
 
   /* ----------------------------- SPEECH -------------------------------- */
+  // Device voices. Speed and the chosen voice are remembered on this device.
+  // Online voices ("Natural", Google) sound better but wait for a server on every word, so a voice
+  // on the device is preferred within the same language unless the learner picks another one.
+  const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  const TIERS = [['ky', /^ky/i], ['kk', /^kk/i], ['tr', /^tr/i], ['ru', /^ru/i]];
   const speech = {
-    voice: null, mode: 'none', rate: 0.85, ready: false,
+    voice: null, mode: 'none', rate: 0.85, ready: false, voices: [],
     init() {
       if (!('speechSynthesis' in window)) { this.ready = true; return; }
       const pick = () => {
         const vs = window.speechSynthesis.getVoices();
-        const find = (re) => vs.find((v) => re.test(v.lang));
-        let v;
-        if ((v = find(/^ky/i))) { this.voice = v; this.mode = 'ky'; }
-        else if ((v = find(/^kk/i))) { this.voice = v; this.mode = 'kk'; }
-        else if ((v = find(/^tr/i))) { this.voice = v; this.mode = 'tr'; }
-        else if ((v = find(/^ru/i))) { this.voice = v; this.mode = 'ru'; }
-        else { this.voice = null; this.mode = 'none'; }
+        this.voices = [];
+        TIERS.forEach(([mode, re]) => vs.filter((v) => re.test(v.lang)).sort((x, y) => (y.localService - x.localService)).forEach((v) => this.voices.push({ v, mode })));
+        const saved = LS.get('kg-tts-voice');
+        const hit = this.voices.find((x) => x.v.voiceURI === saved) || this.voices[0];
+        if (hit) { this.voice = hit.v; this.mode = hit.mode; } else { this.voice = null; this.mode = 'none'; }
         this.ready = true;
         document.dispatchEvent(new CustomEvent('kg-voice', { detail: this.mode }));
       };
       pick();
       window.speechSynthesis.onvoiceschanged = pick;
+      // The first sentence spoken after a page load starts slowly while the engine wakes up:
+      // wake it with a silent utterance on the first tap.
+      // Not on a listen button (that tap speaks anyway) and not for online voices (a silent request would only queue ahead of the real word).
+      const warm = (e) => {
+        if (e && e.target && e.target.closest && e.target.closest('[data-say], .drop-say, .listen-big, .say-btn')) return;
+        ['pointerdown', 'keydown'].forEach((ev) => document.removeEventListener(ev, warm, true));
+        if (!this.voice || !this.voice.localService || window.speechSynthesis.speaking) return;
+        try { const u = new SpeechSynthesisUtterance(' '); u.voice = this.voice; u.lang = this.voice.lang; u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+      };
+      ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, warm, true));
+    },
+    setVoice(uri) {
+      const hit = this.voices.find((x) => x.v.voiceURI === uri); if (!hit) return;
+      this.voice = hit.v; this.mode = hit.mode; LS.set('kg-tts-voice', uri);
+      document.dispatchEvent(new CustomEvent('kg-voice', { detail: this.mode }));
     },
     available() { return 'speechSynthesis' in window && this.mode !== 'none'; },
+    online() { return !!(this.voice && !this.voice.localService); },
     label() {
       return { ky: 'Kyrgyz voice', kk: 'Kazakh voice (very close to Kyrgyz)', tr: 'Turkish voice reading a Kyrgyz-style spelling (approximate)', ru: 'Russian voice (rough — Ө, Ү, Ң will be off)', none: 'No suitable voice on this device' }[this.mode];
     },
     say(text, rate) {
       if (!this.available()) return false;
+      const ss = window.speechSynthesis;
       const clean = String(text).replace(/\|/g, '').replace(/[[\]]/g, '');
       const u = new SpeechSynthesisUtterance(this.mode === 'tr' ? toTurkishSpelling(clean) : clean);
       u.voice = this.voice; u.lang = this.voice.lang; u.rate = rate || this.rate;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
+      // Only interrupt when something is actually playing: cancelling an idle engine makes Chrome pause before the next word.
+      if (ss.speaking || ss.pending) ss.cancel();
+      if (ss.paused) ss.resume();
+      ss.speak(u);
       return true;
     }
   };

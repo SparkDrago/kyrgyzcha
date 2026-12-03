@@ -784,6 +784,7 @@
     main.innerHTML = `<header class="page-head"><div class="wrap"><h1>About the audio</h1><p>How the “listen” buttons work, and how to get the best sound.</p></div></header>
     <div class="wrap prose" style="padding:40px 0 80px">
       <p>The site has no recorded audio: it uses your device’s built-in voices. Your device is using: <b>${esc(KG.speech.label())}</b>.</p>
+      ${voicePicker()}
       <ul><li><b>Kyrgyz voice</b> — best. Some Android and Windows devices have one; check your system’s text-to-speech languages.</li>
       <li><b>Kazakh voice</b> — very close. Kazakh and Kyrgyz share most sounds and letters, including Ө, Ү and Ң.</li>
       <li><b>Turkish voice</b> — the site rewrites the word in a Turkish-style spelling so the vowels Ө, Ү and Ы come out right. Good enough to practise.</li>
@@ -792,6 +793,15 @@
       <p>For real native pronunciation of single words, use <a href="https://forvo.com/languages/ky/">Forvo</a>. For full sentences, shadow real speakers (see the <a href="#plan">study plan</a>).</p>
       <p>Speed: <button class="btn btn-line btn-sm" data-rate="0.65">Slow</button> <button class="btn btn-line btn-sm" data-rate="0.85">Normal</button> <button class="btn btn-line btn-sm" data-rate="1">Fast</button> <button class="btn btn-ink btn-sm" data-say="Саламатсызбы! Кыргыз тилин үйрөнүп жатасызбы?">Test: “Саламатсызбы!”</button></p>
     </div>`;
+  }
+
+  // Voices on the device start straight away; online voices sound more natural but wait for a server on every word.
+  function voicePicker() {
+    const list = KG.speech.voices || [];
+    if (list.length < 2) return KG.speech.online() ? '<p class="muted">This voice is an online voice, so there is a short wait before each word. Adding a voice to your device (see below) removes it.</p>' : '';
+    const cur = KG.speech.voice && KG.speech.voice.voiceURI;
+    const LANG = { ky: 'Kyrgyz', kk: 'Kazakh', tr: 'Turkish', ru: 'Russian' };
+    return `<fieldset class="voice-pick"><legend>Voice</legend>${list.map((x) => `<label><input type="radio" name="kg-voice" value="${esc(x.v.voiceURI)}"${x.v.voiceURI === cur ? ' checked' : ''}> <b>${esc(x.v.name)}</b> <span>${LANG[x.mode]} · ${x.v.localService ? 'on this device, starts instantly' : 'online, more natural but waits a moment before each word'}</span></label>`).join('')}</fieldset>`;
   }
 
   function notFound() { main.innerHTML = `<div class="narrow empty"><h1>Page not found</h1><p>That page doesn’t exist. <a href="#course">Go to the course</a>.</p></div>`; }
@@ -850,6 +860,7 @@
     if (act === 'show-en') { const st = $('.story'); st.classList.toggle('show-en'); a.setAttribute('aria-pressed', String(st.classList.contains('show-en'))); }
     if (act === 'read-all') { const txt = $$('.story .sent .kg').map((x) => x.dataset.say).join(' '); say(txt); }
   });
+  document.addEventListener('change', (e) => { if (e.target.name === 'kg-voice') { KG.speech.setVoice(e.target.value); say('Саламатсызбы!'); } });
   document.addEventListener('click', (e) => { const r = e.target.closest('[data-rate]'); if (r) { KG.speech.rate = +r.dataset.rate; toast('Speech speed set.'); } });
   document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sent')) { e.preventDefault(); e.target.classList.toggle('open'); } });
   function applyAr() { document.body.classList.toggle('show-ar', !!store.d.ar); $$('[data-act="toggle-ar"]').forEach((b) => b.setAttribute('aria-pressed', String(!!store.d.ar))); }
