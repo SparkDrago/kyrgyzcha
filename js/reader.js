@@ -120,6 +120,31 @@
   A.wordStats = wordStats;
   const meaningOf = (k) => { const d = DICT.get(k) || (analyze(k)[0] || {}).en; return d && d[0] && d[0].en; };
 
+  /* --------------------- Suggested meanings (missing words) --------------------- */
+  // Only for words and phrases the course dictionary has no meaning for at all. The server asks a free
+  // machine-translation service (MyMemory) and caches the answer for everyone. Shown as a suggestion only.
+  const SUG = new Map();
+  function suggestion(text) {
+    const k = String(text).toLowerCase().replace(/\s+/g, ' ').trim();
+    if (SUG.has(k)) return SUG.get(k);
+    const pr = fetch('/api/meaning?w=' + encodeURIComponent(k), { headers: { Accept: 'application/json' } })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No suggestion right now.'); return j.en || ''; });
+    SUG.set(k, pr); pr.catch(() => SUG.delete(k));
+    return pr;
+  }
+  function mountSuggestion(box, text, onUse) {
+    if (!box) return;
+    if (!navigator.onLine) { box.innerHTML = '<span class="voice-note">You’re offline: add your own meaning.</span>'; return; }
+    box.innerHTML = '<span class="voice-note sugg-wait">Looking for a suggested meaning…</span>';
+    suggestion(text).then((en) => {
+      if (!box.isConnected) return;
+      box.innerHTML = en
+        ? `<div class="sugg"><span class="sugg-tag">Suggestion · machine translation, may be wrong</span><b>${esc(en)}</b><button class="linkish" data-use>Use as my meaning</button></div>`
+        : '<span class="voice-note">No suggestion found: add your own meaning.</span>';
+      const b = $('[data-use]', box); if (b) b.addEventListener('click', (ev) => { ev.stopPropagation(); onUse(en.split(';')[0].trim()); });
+    }).catch((err) => { if (box.isConnected) box.innerHTML = `<span class="voice-note">${esc(err.message)}</span>`; });
+  }
+
   // Learning words and phrases feed the review deck (flashcards + smart review).
   A.HOOKS.extraVocab = () => {
     const lesson = { id: 'my-words', num: '★', title: 'My words', stage: { n: 'mine' } };
@@ -406,13 +431,18 @@
       if (statusOf(key) === 0 && R.auto !== false) { setStatus(key, 1, { c: sentence.slice(0, 200) }); repaintWord(key); }
       current = { kind: 'w', key, el, sentence };
       const e = W()[key] || {}, s = statusOf(key);
-      const m = e.m || meaningOf(key), an = DICT.get(key) ? null : analyze(key)[0];
+      const an = DICT.get(key) ? null : analyze(key)[0];
+      const m = e.m || (DICT.get(key) ? DICT.get(key)[0].en : an ? an.en[0].en : '');
+      const askable = !e.m && !DICT.get(key); // not in the dictionary: suggest automatically, or on request if only the ending analysis found it
       pop.innerHTML = `<div class="wpop-head"><span class="kg">${esc(el.textContent)}</span> ${sayBtn(el.textContent)}<button class="wp-close" aria-label="Close">×</button></div>
-        <div class="wpop-mean">${m ? esc(m) : '<span class="voice-note">No dictionary meaning: open More to add your own.</span>'}${an ? `<div class="voice-note"><span class="kg">${esc(an.stem)}</span>${an.rest ? ` + -${esc(an.rest)}` : ''}</div>` : ''}</div>
+        <div class="wpop-mean">${m ? esc(m) : ''}${an ? `<div class="voice-note"><span class="kg">${esc(an.stem)}</span>${an.rest ? ` + -${esc(an.rest)}` : ''}${askable ? ' · <button class="linkish" data-sug>Not right? Get a suggestion</button>' : ''}</div>` : ''}${askable ? '<div class="sugg-box"></div>' : ''}</div>
         ${statusBtns(s)}
         <div class="wpop-acts"><button class="linkish" data-more>More</button><button class="linkish" data-mkph>Make a phrase</button></div>`;
       pop.hidden = false; place(el);
       if (window.innerWidth <= 900) document.body.classList.add('wp-open');
+      const useW = (en) => { setStatus(key, statusOf(key) > 0 && statusOf(key) < 5 ? statusOf(key) : 1, { m: en, c: sentence.slice(0, 200) }); repaintWord(key); quick(el); };
+      if (askable && !an) mountSuggestion($('.sugg-box', pop), key, useW);
+      const sg = $('[data-sug]', pop); if (sg) sg.addEventListener('click', (ev) => { ev.stopPropagation(); sg.remove(); mountSuggestion($('.sugg-box', pop), key, useW); });
     }
     function quickPhrase(ph, el) {
       if (R.pauseOnLookup !== false && playing) pauseAudio();
@@ -423,12 +453,13 @@
       current = { kind: 'p', key, el, ph, sentence, text };
       const m = mine.m || ((PHR.get(key) || [])[0] || {}).en;
       pop.innerHTML = `<div class="wpop-head"><span class="kg">${esc(text)}</span> ${sayBtn(text)}<button class="wp-close" aria-label="Close">×</button></div>
-        <div class="wpop-tag">Phrase</div><div class="wpop-mean">${m ? esc(m) : '<span class="voice-note">Add a meaning for this phrase below.</span>'}</div>
+        <div class="wpop-tag">Phrase</div><div class="wpop-mean">${m ? esc(m) : '<div class="sugg-box"></div>'}</div>
         <label class="lbl" for="ph-note">Your meaning</label><input id="ph-note" class="type-in" value="${esc(mine.m || '')}" placeholder="What does it mean?">
         ${statusBtns(s)}
         <div class="wpop-acts"><button class="linkish" data-only>Just the word “${esc(el.textContent)}”</button></div>`;
       pop.hidden = false; place(ph);
       if (window.innerWidth <= 900) document.body.classList.add('wp-open');
+      if (!m) mountSuggestion($('.sugg-box', pop), key, (en) => { setPhrase(key, (P()[key] || {}).s > 0 && P()[key].s < 5 ? P()[key].s : 1, { m: en, c: sentence.slice(0, 200), text }); repaintPhrases(); const again = $(`.ph[data-ph="${CSS.escape(key)}"]`, el.closest('.sent2')); if (again) quickPhrase(again, $('.w', again)); });
       $('#ph-note', pop).addEventListener('change', (ev) => { setPhrase(key, (P()[key] || {}).s || 1, { m: ev.target.value.trim(), c: sentence.slice(0, 200), text }); repaintPhrases(); });
     }
     function full(el) { // second tap / More
@@ -440,7 +471,7 @@
       panel.hidden = false;
       panel.innerHTML = `<button class="wp-close" aria-label="Close">×</button>
         <div class="wp-word"><span class="kg">${esc(el.textContent)}</span> ${sayBtn(el.textContent)}</div>${tl(key)}
-        <div class="wp-mean">${exact ? exact.map((x) => `<div>${esc(x.en)} <small class="wp-src">${esc(/^[0-9]/.test(x.src) ? 'Lesson ' + x.src : x.src)}</small></div>`).join('') : an.length ? an.map((x) => `<div class="an"><span class="kg">${esc(x.stem)}</span>${x.rest ? `<span class="m m1">-${esc(x.rest)}</span>` : ''}: ${esc(x.en[0].en)}</div>`).join('') : '<div class="voice-note">Not in the dictionary yet: add your own meaning.</div>'}</div>
+        <div class="wp-mean">${exact ? exact.map((x) => `<div>${esc(x.en)} <small class="wp-src">${esc(/^[0-9]/.test(x.src) ? 'Lesson ' + x.src : x.src)}</small></div>`).join('') : an.length ? an.map((x) => `<div class="an"><span class="kg">${esc(x.stem)}</span>${x.rest ? `<span class="m m1">-${esc(x.rest)}</span>` : ''}: ${esc(x.en[0].en)}</div>`).join('') : ''}${!exact && !e.m ? `${an.length ? '<div class="voice-note">The ending analysis is a guess. <button class="linkish" data-sug>Not right? Get a suggestion</button></div>' : ''}<div class="sugg-box"></div>` : ''}</div>
         ${A.arHint(key)}
         <label class="lbl" for="wp-note">Your meaning</label><textarea id="wp-note" rows="2" placeholder="Type a meaning or a note">${esc(e.m || '')}</textarea>
         ${statusBtns(s)}
@@ -449,6 +480,9 @@
         ${e.c && e.c !== sentence.slice(0, 200) ? `<div class="lbl">Where you saved it</div><p class="kg">${esc(e.c)}</p>` : ''}
         ${seen.length ? `<div class="lbl">Seen in other stories</div>${seen.map((x) => `<p><a href="#reader-${esc(x.id)}" class="kg">${esc(x.s)}</a> <small class="wp-src">${esc(x.t)}</small></p>`).join('')}` : ''}</div>
         <div class="wp-links"><a href="https://en.wiktionary.org/wiki/${encodeURIComponent(an[0] ? an[0].stem : key)}#Kyrgyz">Wiktionary</a><a href="https://glosbe.com/ky/en/${encodeURIComponent(key)}">Glosbe</a><a href="https://translate.google.com/?sl=ky&tl=en&text=${encodeURIComponent(sentence)}">Translate sentence</a></div>`;
+      const useF = (en) => { setStatus(key, statusOf(key) > 0 && statusOf(key) < 5 ? statusOf(key) : 1, { m: en, c: sentence.slice(0, 200) }); repaintWord(key); full(el); };
+      if (!exact && !e.m && !an.length) mountSuggestion($('.sugg-box', panel), key, useF);
+      const sgf = $('[data-sug]', panel); if (sgf) sgf.addEventListener('click', (ev) => { ev.stopPropagation(); sgf.remove(); mountSuggestion($('.sugg-box', panel), key, useF); });
       $('#wp-note', panel).addEventListener('change', (ev) => { const st = statusOf(key) || 1; setStatus(key, st > 0 ? st : 1, { m: ev.target.value.trim(), c: sentence.slice(0, 200) }); repaintWord(key); });
       if (window.innerWidth <= 900) { document.body.classList.add('wp-open'); const r = el.getBoundingClientRect(); if (r.top > window.innerHeight * 0.36 || r.top < 70) window.scrollBy({ top: r.top - window.innerHeight * 0.2, behavior: 'smooth' }); }
     }

@@ -61,6 +61,9 @@ You need free accounts on **GitHub** (stores the files) and **Vercel** (runs the
    - **Value:** a long random string, **at least 32 characters**. Mash the keyboard, or run `openssl rand -base64 48` on a Mac/Linux terminal.
 2. Save.
 
+### Optional: more suggested meanings a day
+When a word isn't in the course dictionary, the reader suggests a meaning from MyMemory, a free machine-translation service, and saves it for everyone (table `kg_meanings`). Without settings the site uses up to about 400 new lookups a day. To raise that to about 3,000, add an environment variable **`MYMEMORY_EMAIL`** with a real email address (MyMemory's free quota is ten times larger with one).
+
 ### 5. Redeploy
 Settings only apply to new deployments: **Deployments** → the latest one → **⋯** → **Redeploy**.
 

@@ -318,6 +318,35 @@ create or replace function kg_board(p jsonb) returns jsonb language sql as $$
         where x.week = p->>'week' order by x.xp desc limit least(coalesce((p->>'limit')::int, 25), 100)) x
 $$;
 
+-- ------------------------- Suggested meanings -------------------------------
+-- Machine-translation suggestions for words and phrases missing from the course dictionary,
+-- shared by all learners so each one is looked up once. en = '' means "no suggestion found".
+create table if not exists kg_meanings (
+  word        text primary key,
+  en          text not null default '',
+  src         text not null default '',
+  created_at  timestamptz not null default now()
+);
+alter table kg_meanings enable row level security;
+revoke all on kg_meanings from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on kg_meanings from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on kg_meanings from authenticated; end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then grant all on kg_meanings to service_role; end if;
+end $$;
+
+create or replace function kg_meaning_get(p jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('en', m.en, 'src', m.src, 'stale', m.en = '' and m.created_at < now() - interval '30 days')
+  from kg_meanings m where m.word = p->>'word'
+$$;
+
+create or replace function kg_meaning_put(p jsonb) returns jsonb language sql as $$
+  insert into kg_meanings (word, en, src) values (p->>'word', coalesce(p->>'en', ''), coalesce(p->>'src', ''))
+  on conflict (word) do update set en = excluded.en, src = excluded.src, created_at = now()
+  returning jsonb_build_object('ok', true)
+$$;
+
+
 -- Only the server may call these functions.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
