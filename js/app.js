@@ -343,6 +343,7 @@
         <a class="tool" href="#review"><span class="glyph">↻</span><h3>Review</h3><p>Smart review, flashcards and speaking practice. Words come back just before you’d forget them.</p></a>
         <a class="tool" href="#library"><span class="glyph">Аңгеме</span><h3>Library</h3><p>Stories from A1 to B2 and your own texts. Tap any word; track the words you know.</p></a>
         <a class="tool" href="#cheatsheet"><span class="glyph">±</span><h3>Cheat sheet</h3><p>Every ending on one page.</p></a>
+        <a class="tool" href="#ktest"><span class="glyph">Кыргызтест</span><h3>Kyrgyztest centre</h3><p>Practice for the state-language test, all five subtests.</p></a>
       </div>
       <a class="ar-band" href="#arabic"><div><h3 style="margin:0 0 4px">Speak Arabic? You already know hundreds of Kyrgyz words.</h3><span>See the full list, the sound-change rules and the false friends.</span></div><span class="ar-big" lang="ar" dir="rtl">كتاب ← китеп</span></a>
     </div></section>`;
@@ -830,7 +831,7 @@
   const ROUTES = { home, '': home, course, alphabet, machine, cards, readers, cheatsheet, plan, arabic, 'about-audio': aboutAudio };
   const PREFIXES = [['lesson-', (x) => lesson(x)], ['reader-', (x) => reader(x)]];
   const TITLES = { home: 'Learn Kyrgyz from zero to B2', course: 'The course', alphabet: 'The alphabet', machine: 'Suffix machine', cards: 'Flashcards', readers: 'Readers', cheatsheet: 'Cheat sheet', plan: 'Study plan', arabic: 'For Arabic speakers' };
-  const NAV_GROUPS = { course: ['course', 'lesson', 'placement', 'goals'], library: ['library', 'reader', 'text', 'readers', 'import'], review: ['review', 'cards', 'words', 'speak'], community: ['community', 'post', 'league'], tools: ['tools', 'alphabet', 'machine', 'cheatsheet', 'plan', 'arabic', 'about', 'cert', 'certificates'], account: ['account'] };
+  const NAV_GROUPS = { course: ['course', 'lesson', 'placement', 'goals'], library: ['library', 'reader', 'text', 'readers', 'import'], review: ['review', 'cards', 'words', 'speak'], community: ['community', 'post', 'league'], ktest: ['ktest'], tools: ['tools', 'alphabet', 'machine', 'cheatsheet', 'plan', 'arabic', 'about', 'cert', 'certificates'], account: ['account'] };
   function route() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ''));
     document.onkeydown = null;

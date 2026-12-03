@@ -485,6 +485,7 @@
       ${t('#alphabet', 'Ө Ү Ң', 'Alphabet', 'All 36 letters, sounds and a reading drill.')}
       ${t('#machine', 'үй|лөр', 'Suffix machine', 'Build any noun or verb form, with reasons.')}
       ${t('#cheatsheet', '±', 'Cheat sheet', 'Every ending on one page.')}
+      ${t('#ktest', 'Кыргызтест', 'Kyrgyztest centre', 'Practice for the state-language test: listening, reading, lexis-grammar, writing, speaking and a mini mock.')}
       ${t('#certificates', '★', 'Level tests', 'Certificates for A1 to B2.')}
       ${t('#placement', '?', 'Placement test', 'Find where to start.')}
       ${t('#goals', '◎', 'Study plan', 'Your goal, daily XP and finish date.')}
