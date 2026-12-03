@@ -808,9 +808,17 @@
 
   /* ------------------------------ Speech -------------------------------- */
   let warned = false;
-  function say(text) {
+  // Tapping the same word: 1st and 2nd tap at normal speed, 3rd tap slowly, then it starts over.
+  // Hearing or tapping a different word in between resets the count.
+  const TAP = { text: '', n: 0 };
+  function say(text, opts) {
     if (!text) return;
-    const ok = KG.speech.say(text);
+    let rate;
+    if (opts && opts.tap) {
+      TAP.n = TAP.text === text ? TAP.n + 1 : 1; TAP.text = text;
+      if (TAP.n >= 3) { rate = KG.speech.rate * 0.7; TAP.n = 0; }
+    } else if (text !== TAP.text) { TAP.text = ''; TAP.n = 0; }
+    const ok = KG.speech.say(text, rate);
     if (!ok && !warned) { warned = true; toast('No Kyrgyz-friendly voice on this device. Read the Latin help instead — or see “About the audio”.'); }
   }
   function toast(msg) {
@@ -845,7 +853,7 @@
   /* ---------------------------- Global events --------------------------- */
   document.addEventListener('click', (e) => {
     const s = e.target.closest('[data-say]');
-    if (s && !e.target.closest('.opt') && !e.target.closest('.tile')) { e.preventDefault(); say(s.dataset.say); }
+    if (s && !e.target.closest('.opt') && !e.target.closest('.tile')) { e.preventDefault(); say(s.dataset.say, { tap: true }); }
     const sent = e.target.closest('.sent');
     if (sent && !e.target.closest('.say-btn')) sent.classList.toggle('open');
     const j = e.target.closest('[data-jump]');

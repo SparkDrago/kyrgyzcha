@@ -236,7 +236,7 @@
     if (!soundOn()) return;
     sfx(ok ? 'ok' : 'bad');
   }
-  const say = (k) => A.say(k);
+  const say = (k, opts) => A.say(k, opts);
   const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
   const sndIcon = (on) => (on ? A.ICON_SAY : ICON_MUTE);
 
@@ -699,8 +699,8 @@
       let sel = null, left = set.length, missed = false;
       card.addEventListener('click', (e) => {
         const b = e.target.closest('.pcell'); if (!b || b.disabled) return;
-        if (!sel || sel === b) { $$('.pcell.sel', card).forEach((x) => x.classList.remove('sel')); sel = sel === b ? null : b; if (sel) sel.classList.add('sel'); if (sel && sel.classList.contains('kg')) say(sel.dataset.k); return; }
-        if (sel.classList.contains('kg') === b.classList.contains('kg')) { sel.classList.remove('sel'); sel = b; b.classList.add('sel'); if (b.classList.contains('kg')) say(b.dataset.k); return; }
+        if (!sel || sel === b) { $$('.pcell.sel', card).forEach((x) => x.classList.remove('sel')); sel = sel === b ? null : b; if (sel) sel.classList.add('sel'); if (sel && sel.classList.contains('kg')) say(sel.dataset.k, { tap: true }); return; }
+        if (sel.classList.contains('kg') === b.classList.contains('kg')) { sel.classList.remove('sel'); sel = b; b.classList.add('sel'); if (b.classList.contains('kg')) say(b.dataset.k, { tap: true }); return; }
         const a = sel; sel = null; a.classList.remove('sel');
         if (a.dataset.k === b.dataset.k) {
           [a, b].forEach((x) => { x.classList.add('matched'); x.disabled = true; });

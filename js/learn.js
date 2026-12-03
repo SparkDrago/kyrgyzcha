@@ -263,7 +263,7 @@
     card.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-sp]'); if (!b) return;
       const it = items[i % items.length];
-      if (b.dataset.sp === 'listen') A.say(it[0]);
+      if (b.dataset.sp === 'listen') A.say(it[0], { tap: true });
       if (b.dataset.sp === 'slow') KG.speech.say(it[0], 0.6);
       if (b.dataset.sp === 'next') { i++; url = null; store.addXP(2, 'speaking'); draw(); }
       if (b.dataset.sp === 'play' && url) new Audio(url).play();
