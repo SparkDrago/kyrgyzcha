@@ -222,15 +222,31 @@
     let filter = 'all', q = '';
     main.innerHTML = page('My words', 'Менин сөздөрүм', `${all.length} words you’ve practised or saved. Weak words come up most often in review.`, '<a href="#review">Review</a>') + `<div class="wrap" style="padding:30px 0 80px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
       <div class="seg" data-f>${[['all', 'All'], ['weak', 'Weak'], ['medium', 'Medium'], ['strong', 'Strong'], ['mine', 'From my reading']].map((x, i) => `<button data-v="${x[0]}" aria-pressed="${i === 0}">${x[1]}</button>`).join('')}</div>
-      <input class="search" type="search" placeholder="Search a word" aria-label="Search words"></div><ul class="vocab wordlist" style="margin-top:16px"></ul></div>`;
+      <input class="search" type="search" placeholder="Search a word" aria-label="Search words"><span class="exp-btns"><button class="btn btn-line btn-sm" data-exp="csv">Export CSV</button><button class="btn btn-line btn-sm" data-exp="anki">Export for Anki</button></span></div><ul class="vocab wordlist" style="margin-top:16px"></ul></div>`;
+    let shown = [];
+    // Export the words in the current view: CSV for spreadsheets, tab-separated for Anki (File › Import).
+    const exportWords = (kind) => {
+      const ctx = (v) => (v.ctx || '').replace(/\s+/g, ' ');
+      const rows = shown.map((v) => [v.k, cleanEn(v.en), ctx(v), (srs[v.k] ? srs[v.k].box : 0)]);
+      const csvCell = (c) => /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : String(c);
+      const body = kind === 'csv'
+        ? [['Kyrgyz', 'English', 'Context', 'Strength (box)']].concat(rows).map((r) => r.map(csvCell).join(',')).join('\n')
+        : '#separator:tab\n#html:false\n#tags column:4\n' + rows.map((r) => [r[0], r[1] + (r[2] ? ' — ' + r[2] : ''), '', 'kyrgyzcha'].map((c) => String(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+      const blob = new Blob(['\ufeff' + body], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = kind === 'csv' ? 'kyrgyz-words.csv' : 'kyrgyz-words-anki.txt';
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      toast(`${rows.length} word${rows.length === 1 ? '' : 's'} exported.`);
+    };
     const draw = () => {
       const rows = all.filter((v) => {
         const b = srs[v.k] ? srs[v.k].box : 0;
         if (filter === 'weak' && !(b <= 2)) return false; if (filter === 'medium' && !(b >= 3 && b <= 4)) return false; if (filter === 'strong' && !(b >= 5)) return false; if (filter === 'mine' && !v.mine) return false;
         return !q || v.k.toLowerCase().includes(q) || cleanEn(v.en).toLowerCase().includes(q);
-      }).slice(0, 400);
+      });
+      shown = rows.slice(); rows.length = Math.min(rows.length, 400);
       $('.wordlist', main).innerHTML = rows.length ? rows.map((v) => { const b = srs[v.k] ? srs[v.k].box : 0; return `<li>${sayBtn(v.k)}<div>${kgSpan(v.k)}<br>${tl(v.k)}</div><div class="en">${esc(cleanEn(v.en))}<span class="strength s${b <= 2 ? 1 : b <= 4 ? 2 : 3}" title="Box ${b}"><i></i><i></i><i></i></span></div></li>`; }).join('') : '<li class="empty" style="display:block">No words here yet.</li>';
     };
+    main.addEventListener('click', (e) => { const x = e.target.closest('[data-exp]'); if (x) { exportWords(x.dataset.exp); return; } });
     main.addEventListener('click', (e) => { const b = e.target.closest('[data-f] [data-v]'); if (b) { filter = b.dataset.v; $$('[data-f] button', main).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); } });
     $('.search', main).addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
     draw();

@@ -447,7 +447,7 @@
     },
     // Play a dialogue: [[speaker, text], …]. A second speaker gets another voice of the same language
     // when the device has one, otherwise a lower pitch. done(true) after the last line.
-    sayLines(lines, done) {
+    sayLines(lines, done, rate) {
       if (!this.available()) { if (done) done(false); return false; }
       const ss = window.speechSynthesis;
       const other = (this.voices.find((x) => x.mode === this.mode && x.v !== this.voice) || {}).v;
@@ -459,7 +459,7 @@
         const clean = String(l[1]).replace(/[«»]/g, '');
         const u = new SpeechSynthesisUtterance(this.mode === 'tr' ? toTurkishSpelling(clean) : clean);
         const second = who[l[0]] === 1;
-        u.voice = second && other ? other : this.voice; u.lang = u.voice.lang; u.rate = this.rate;
+        u.voice = second && other ? other : this.voice; u.lang = u.voice.lang; u.rate = rate || this.rate;
         u.pitch = second && !other ? 0.75 : 1;
         if (i === lines.length - 1) { u.onend = () => done && done(true); u.onerror = () => done && done(false); }
         ss.speak(u);
