@@ -1007,3 +1007,35 @@ tr.me td { background: var(--gold-tint); font-weight: 700; }
   height: 54px;
 }
 .dchunk:hover:not(:disabled) { border-color: var(--tc); }
+
+
+/* ---------------- Word drops: spell-it bubble grid ---------------- */
+.drop-card.bubbles { background: var(--tc, var(--indigo)); color: #fff; }
+.drop-card.bubbles .drop-tag { background: rgba(255,255,255,.18); color: #fff; }
+.drop-card.bubbles .prompt-en { color: rgba(255,255,255,.85); margin-top: 6px; }
+.drop-card.bubbles .linkish { color: rgba(255,255,255,.85); }
+.drop-card.bubbles .pic-emo, .drop-card.bubbles .pic-txt { filter: drop-shadow(0 6px 10px rgba(0,0,0,.18)); }
+.bub-word { min-height: 2.6rem; margin: 6px 0 12px; font: 700 2rem/1.2 var(--f-ui); letter-spacing: .02em; text-align: center; white-space: pre; }
+.bub-caret { display: inline-block; width: 3px; height: 1.7rem; margin-left: 3px; vertical-align: -0.2rem; background: rgba(255,255,255,.7); animation: bub-blink 1s steps(1) infinite; }
+@keyframes bub-blink { 50% { opacity: 0; } }
+.bub-wrap { position: relative; width: min(100%, 280px); margin: 0 auto; touch-action: none; }
+.bub-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.bub-lines polyline { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.bub-grid { position: relative; display: grid; gap: 20px; user-select: none; -webkit-user-select: none; }
+.bub-grid.s3 { grid-template-columns: repeat(3, 1fr); }
+.bub-grid.s4 { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.bub-wrap:has(.s4) { width: min(100%, 310px); }
+.bub { aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: transparent; color: rgba(255,255,255,.75);
+  font: 700 1.55rem/1 var(--f-ui); display: grid; place-items: center; cursor: pointer; touch-action: none; transition: transform .12s ease, background .12s ease, border-color .12s ease, color .12s ease; }
+.bub-grid.s4 .bub { font-size: 1.3rem; }
+.bub:disabled { cursor: default; }
+.bub[aria-hidden="true"] { visibility: hidden; }
+.bub:hover:not(:disabled):not(.on) { border-color: #fff; color: #fff; }
+.bub.near { border-color: #fff; color: #fff; }
+.bub.on { background: #fff; border-color: #fff; color: var(--tc, var(--indigo)); transform: scale(1.08); }
+.bub.hint:not(.on) { animation: bub-pulse 1s ease infinite; border-color: #fff; color: #fff; }
+@keyframes bub-pulse { 50% { box-shadow: 0 0 0 8px rgba(255,255,255,.25); } }
+.bub.nope { animation: shake .35s ease; border-color: #ffb3b3; color: #ffd6d6; }
+.bub-grid.right .bub.on { animation: bub-pop .4s ease; }
+@keyframes bub-pop { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .bub, .bub.on, .bub.nope, .bub.hint, .bub-grid.right .bub.on, .bub-caret { animation: none; transition: none; } }
